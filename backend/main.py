@@ -1,8 +1,7 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
-from typing import List, Optional, Dict
-import math
+from typing import List, Dict
 import datetime as dt
 
 app = FastAPI(title="Investment Access MVP API", version="0.1.0")
@@ -11,7 +10,7 @@ app = FastAPI(title="Investment Access MVP API", version="0.1.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=True,
+    allow_credentials=False,  # wildcard origins are invalid with credentials
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -51,13 +50,13 @@ def monthly_saving_needed(fv: float, years: int, exp_ret_pa: float) -> float:
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "time": dt.datetime.utcnow().isoformat()}
+    return {"status": "ok", "time": dt.datetime.now(dt.timezone.utc).isoformat()}
 
 @app.post("/ips", response_model=IPSOutput)
 def generate_ips(payload: IPSInput):
-    risk_key = payload.risk_level.lower()
+    risk_key = payload.risk_level.strip().lower()
     if risk_key not in RISK_MAP:
-        risk_key = "medium"
+        raise HTTPException(status_code=422, detail="risk_level must be low, medium or high")
     profile = RISK_MAP[risk_key]
 
     # Adjust expected return slightly for liquidity needs
@@ -93,10 +92,10 @@ def generate_ips(payload: IPSInput):
     )
 
 class SimInput(BaseModel):
-    initial_amount: float = 0.0
-    monthly_contribution: float = 50.0
-    years: int = 5
-    expected_return_pa: float = 0.08
+    initial_amount: float = Field(0.0, ge=0)
+    monthly_contribution: float = Field(50.0, ge=0)
+    years: int = Field(5, ge=1, le=60)
+    expected_return_pa: float = Field(0.08, gt=-1, le=1)
 
 class SimPoint(BaseModel):
     month: int

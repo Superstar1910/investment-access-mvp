@@ -15,9 +15,11 @@ export default function Home() {
   const [ips, setIps] = useState<any>(null);
   const [sim, setSim] = useState<any>(null);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const submitIPS = async () => {
     setLoading(true);
+    setError(null);
     setSim(null);
     try {
       const res = await fetch(`${API_BASE}/ips`, {
@@ -33,8 +35,12 @@ export default function Home() {
           liquidity_need: liquidity,
         }),
       });
+      if (!res.ok) throw new Error(`API error ${res.status}`);
       const data = await res.json();
       setIps(data);
+    } catch (e) {
+      setIps(null);
+      setError(e instanceof Error ? e.message : "Request failed");
     } finally {
       setLoading(false);
     }
@@ -43,6 +49,7 @@ export default function Home() {
   const runSim = async () => {
     if (!ips) return;
     setLoading(true);
+    setError(null);
     try {
       const res = await fetch(`${API_BASE}/simulate`, {
         method: "POST",
@@ -54,8 +61,11 @@ export default function Home() {
           expected_return_pa: ips.expected_return_pa,
         }),
       });
+      if (!res.ok) throw new Error(`API error ${res.status}`);
       const data = await res.json();
       setSim(data);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Request failed");
     } finally {
       setLoading(false);
     }
@@ -67,6 +77,8 @@ export default function Home() {
         <h1 className="text-3xl font-semibold">Investment Access MVP</h1>
         <p className="text-sm text-[var(--muted)]">Goal → IPS → Simulator</p>
       </header>
+
+      {error && <p role="alert" className="text-red-400 text-sm">{error}</p>}
 
       <section className="grid md:grid-cols-2 gap-6">
         <div className="p-4 rounded-2xl bg-[var(--card)] border border-white/10 space-y-3">
